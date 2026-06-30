@@ -1,0 +1,91 @@
+# YOLOv11s with CBAM attention modules
+#
+# 创新点：在YOLOv11标准架构的PANet输出后插入CBAM注意力模块，
+# 增强模型对水上救援场景关键特征的关注能力。
+#
+# 核心优势：
+#   1. 保持标准backbone+neck架构不变，可完整加载COCO预训练权重
+#   2. CBAM注意力模块增强多尺度特征的关键区域关注
+#      - 通道注意力关注"什么"特征重要
+#      - 空间注意力关注"哪里"重要
+#   3. CBAM参数量极小（约5K），不影响边缘部署效率
+#
+# 模型结构：
+#   Backbone: YOLOv11标准骨干（Conv→C3k2→SPPF→C2PSA）
+#   Head: PANet标准结构 + CBAM注意力
+#     - 自顶向下: P5→Upsample→Concat→C3k2→...→P3
+#     - CBAM on P3 (64通道)
+#     - 自底向上: P3_cbam→Conv↓→Concat→C3k2→P4
+#     - CBAM on P4 (128通道)
+#     - 自底向上: P4_cbam→Conv↓→Concat→C3k2→P5
+#     - CBAM on P5 (256通道)
+#     - Detect(P3_cbam, P4_cbam, P5_cbam)
+#
+# 参数量对比：
+#   YOLOv11s baseline: 9,413,187
+#   YOLOv11s + CBAM:   ~9,424,000 (仅增加约5K参数)
+#
+# 预训练权重加载：
+#   backbone + neck 部分可完整加载COCO预训练权重，
+#   CBAM层随机初始化（仅5K参数，训练几个epoch即可收敛）
+#
+# 注意：使用前需先注册CBAM模块：
+#   from models.detector.ultralytics_custom_modules import register_custom_modules
+#   register_custom_modules()
+
+nc: 5  # 类别数: person, boat, surfboard, wood, life_buoy
+
+scales:
+  # [depth_multiple, width_multiple, max_channels]
+  n: [0.50, 0.25, 1024]  # YOLOv11n
+  s: [0.50, 0.50, 1024]  # YOLOv11s
+  m: [0.50, 1.00, 512]   # YOLOv11m
+  l: [1.00, 1.00, 512]   # YOLOv11l
+  x: [1.00, 1.50, 512]   # YOLOv11x
+
+# ========== 骨干网络（与YOLOv11标准完全一致）==========
+backbone:
+  # [from, repeats, module, args]
+  - [-1, 1, Conv, [64, 3, 2]]           # 0 - stem: /2
+  - [-1, 1, Conv, [128, 3, 2]]          # 1 - stage1_down: /4
+  - [-1, 2, C3k2, [256, False, 0.25]]   # 2 - stage1_c3k2
+  - [-1, 1, Conv, [256, 3, 2]]          # 3 - stage2_down: /8
+  - [-1, 2, C3k2, [512, False, 0.25]]   # 4 - stage2_c3k2 (P3特征)
+  - [-1, 1, Conv, [512, 3, 2]]          # 5 - stage3_down: /16
+  - [-1, 2, C3k2, [512, True]]          # 6 - stage3_c3k2 (P4特征)
+  - [-1, 1, Conv, [1024, 3, 2]]         # 7 - stage4_down: /32
+  - [-1, 2, C3k2, [1024, True]]         # 8 - stage4_c3k2
+  - [-1, 1, SPPF, [1024, 5]]            # 9 - SPPF
+  - [-1, 2, C2PSA, [1024]]              # 10 - C2PSA (P5特征)
+
+# ========== 检测头（PANet + CBAM）==========
+head:
+  # --- PANet 自顶向下路径 (Top-Down) ---
+  - [-1, 1, nn.Upsample, [None, 2, nearest]]   # 11 - P5上采样
+  - [[-1, 6], 1, Concat, [1]]                   # 12 - P5_up + P4 concat
+  - [-1, 2, C3k2, [512, False]]                 # 13 - P4_td (自顶向下P4)
+
+  - [-1, 1, nn.Upsample, [None, 2, nearest]]   # 14 - P4_td上采样
+  - [[-1, 4], 1, Concat, [1]]                   # 15 - P4_td_up + P3 concat
+  - [-1, 2, C3k2, [256, False]]                 # 16 - P3输出
+
+  # --- CBAM注意力 - P3 ---
+  - [-1, 1, CBAM, []]                           # 17 - CBAM on P3
+
+  # --- PANet 自底向上路径 (Bottom-Up) ---
+  - [-1, 1, Conv, [256, 3, 2]]                  # 18 - P3下采样
+  - [[-1, 13], 1, Concat, [1]]                  # 19 - P3_down + P4_td concat
+  - [-1, 2, C3k2, [512, False]]                 # 20 - P4输出
+
+  # --- CBAM注意力 - P4 ---
+  - [-1, 1, CBAM, []]                           # 21 - CBAM on P4
+
+  - [-1, 1, Conv, [512, 3, 2]]                  # 22 - P4下采样
+  - [[-1, 10], 1, Concat, [1]]                  # 23 - P4_down + P5 concat
+  - [-1, 2, C3k2, [1024, True]]                 # 24 - P5输出
+
+  # --- CBAM注意力 - P5 ---
+  - [-1, 1, CBAM, []]                           # 25 - CBAM on P5
+
+  # --- 检测头 ---
+  - [[17, 21, 25], 1, Detect, [nc]]             # 26 - Detect(P3_cbam, P4_cbam, P5_cbam)

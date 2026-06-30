@@ -1,0 +1,104 @@
+# ============================================
+# Water Rescue Vision - Inference Dockerfile
+# 多阶段构建: 依赖安装 → 运行时镜像
+# 基于JetPack L4T TensorRT容器，面向Jetson边缘推理
+# ============================================
+
+# ---- 阶段1: 依赖构建 ----
+FROM nvcr.io/nvidia/l4t-tensorrt:r8.6.2-devel AS builder
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+# 安装系统级编译依赖
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git \
+    wget \
+    curl \
+    build-essential \
+    python3-dev \
+    python3-pip \
+    libgl1-mesa-glx \
+    libglib2.0-0 \
+    libsm6 \
+    libxext6 \
+    libxrender-dev \
+    libopenblas-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+
+# 先复制依赖文件，利用Docker缓存层
+COPY requirements-infer.txt .
+
+# 安装推理依赖（opencv/pymavlink/fastapi/uvicorn/prometheus-client等）
+RUN pip3 install --no-cache-dir --upgrade pip && \
+    pip3 install --no-cache-dir -r requirements-infer.txt && \
+    # 验证关键包安装
+    python3 -c "import tensorrt; print(f'TensorRT: {tensorrt.__version__}')" && \
+    python3 -c "import cv2; print(f'OpenCV: {cv2.__version__}')" && \
+    python3 -c "import fastapi; print(f'FastAPI: {fastapi.__version__}')" && \
+    python3 -c "import uvicorn; print(f'Uvicorn: {uvicorn.__version__}')" && \
+    python3 -c "import prometheus_client; print(f'Prometheus-Client: {prometheus_client.__version__}')" && \
+    # 清理pip缓存
+    rm -rf /root/.cache/pip
+
+# ---- 阶段2: 运行时镜像 ----
+FROM nvcr.io/nvidia/l4t-tensorrt:r8.6.2-runtime AS runtime
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    # 推理服务配置（敏感值通过环境变量注入，禁止硬编码）
+    MODEL_PATH="" \
+    TRT_ENGINE_PATH="" \
+    VIDEO_STREAM_URL="" \
+    CONF_THRESHOLD="0.25" \
+    IOU_THRESHOLD="0.65" \
+    MAVLINK_CONNECTION="udp:127.0.0.1:14550" \
+    API_HOST="0.0.0.0" \
+    API_PORT="8000" \
+    METRICS_PORT="9090" \
+    JETSON_POWER_MODE="MAXN" \
+    LOG_LEVEL="info"
+
+# 仅安装运行时必需的系统库
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgl1-mesa-glx \
+    libglib2.0-0 \
+    libsm6 \
+    libxext6 \
+    libxrender1 \
+    libopenblas-base \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# 从builder阶段复制已安装的Python包
+COPY --from=builder /usr/local/lib/python3.*/dist-packages /usr/local/lib/python3.*/dist-packages
+COPY --from=builder /usr/lib/python3/dist-packages /usr/lib/python3/dist-packages
+# 复制pip安装的可执行文件
+COPY --from=builder /usr/local/bin /usr/local/bin
+
+WORKDIR /workspace/water_rescue_vision
+
+# 复制项目代码
+COPY configs/ ./configs/
+COPY models/ ./models/
+COPY system/ ./system/
+COPY deploy/ ./deploy/
+COPY evaluation/ ./evaluation/
+COPY requirements-infer.txt .
+
+# 创建模型和日志目录
+RUN mkdir -p /workspace/models /workspace/logs
+
+# 暴露端口: API服务 + Prometheus指标
+EXPOSE 8000 9090
+
+# 健康检查: 检查API端点 /health 和 /ready
+HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=3 \
+    CMD curl -f http://localhost:${API_PORT}/health || exit 1
+
+# 默认命令: 启动推理服务
+CMD ["python3", "-m", "system.main"]

@@ -1,0 +1,93 @@
+# ============================================
+# Water Rescue Vision - Training Dockerfile
+# 多阶段构建: 依赖安装 → 运行时镜像
+# 基于NVIDIA PyTorch容器，支持accelerate+deepspeed分布式训练
+# ============================================
+
+# ---- 阶段1: 依赖构建 ----
+FROM nvcr.io/nvidia/pytorch:23.10-py3 AS builder
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+# 安装系统级编译依赖
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git \
+    wget \
+    curl \
+    build-essential \
+    libgl1-mesa-glx \
+    libglib2.0-0 \
+    libsm6 \
+    libxext6 \
+    libxrender-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+
+# 先复制依赖文件，利用Docker缓存层
+COPY requirements-train.txt .
+
+# 安装训练依赖（accelerate/deepspeed/albumentations等）
+RUN pip install --no-cache-dir -r requirements-train.txt && \
+    # 验证关键包安装
+    python -c "import torch; print(f'PyTorch: {torch.__version__}')" && \
+    python -c "import accelerate; print(f'Accelerate: {accelerate.__version__}')" && \
+    python -c "import deepspeed; print(f'DeepSpeed: {deepspeed.__version__}')" && \
+    python -c "import albumentations; print(f'Albumentations: {albumentations.__version__}')" && \
+    # 清理pip缓存
+    rm -rf /root/.cache/pip
+
+# ---- 阶段2: 运行时镜像 ----
+FROM nvcr.io/nvidia/pytorch:23.10-py3 AS runtime
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    # NCCL配置（分布式训练）
+    NCCL_DEBUG=INFO \
+    # OMP线程数
+    OMP_NUM_THREADS=4
+
+# 仅安装运行时必需的系统库
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgl1-mesa-glx \
+    libglib2.0-0 \
+    libsm6 \
+    libxext6 \
+    libxrender1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# 从builder阶段复制已安装的Python包
+COPY --from=builder /usr/local/lib/python3.10/dist-packages /usr/local/lib/python3.10/dist-packages
+COPY --from=builder /usr/lib/python3/dist-packages /usr/lib/python3/dist-packages
+# 复制pip安装的可执行文件
+COPY --from=builder /usr/local/bin /usr/local/bin
+
+WORKDIR /workspace/water_rescue_vision
+
+# 复制项目代码（排除训练数据集）
+COPY configs/ ./configs/
+COPY models/ ./models/
+COPY datasets/ ./datasets/
+COPY system/ ./system/
+COPY deploy/ ./deploy/
+COPY evaluation/ ./evaluation/
+COPY train.py .
+COPY requirements-train.txt .
+
+# 重要: 禁止在镜像中包含训练数据集
+# 数据集应通过卷挂载在运行时注入
+RUN mkdir -p /workspace/data && \
+    echo "训练数据集应通过卷挂载到 /workspace/data 目录" > /workspace/data/README.md
+
+# 创建输出目录
+RUN mkdir -p /workspace/water_rescue_vision/runs
+
+# 健康检查: 验证Python环境和关键依赖可用
+HEALTHCHECK --interval=60s --timeout=10s --start-period=30s --retries=3 \
+    CMD python -c "import torch; import accelerate; import deepspeed" || exit 1
+
+# 默认命令: 使用accelerate启动分布式训练
+CMD ["python", "train.py", "--distributed"]

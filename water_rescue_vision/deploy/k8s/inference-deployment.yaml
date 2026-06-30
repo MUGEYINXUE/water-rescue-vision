@@ -1,0 +1,175 @@
+# ============================================
+# Water Rescue Vision - K8s Inference Deployment
+# 包含: ConfigMap + Secret + Deployment
+# ============================================
+
+# ---- ConfigMap: 非敏感配置 ----
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: water-rescue-inference-config
+  namespace: water-rescue
+  labels:
+    app: water-rescue-inference
+data:
+  # 模型配置
+  MODEL_PATH: "/workspace/models/model.engine"
+  TRT_ENGINE_PATH: "/workspace/models/model.engine"
+  # 视频流配置
+  VIDEO_STREAM_URL: "rtsp://192.168.1.100:554/stream"
+  # 检测阈值
+  CONF_THRESHOLD: "0.25"
+  IOU_THRESHOLD: "0.65"
+  # MAVLink通信
+  MAVLINK_CONNECTION: "udp:127.0.0.1:14550"
+  # API服务配置
+  API_HOST: "0.0.0.0"
+  API_PORT: "8000"
+  METRICS_PORT: "9090"
+  # Jetson功耗模式
+  JETSON_POWER_MODE: "MAXN"
+  # 日志级别
+  LOG_LEVEL: "info"
+
+---
+# ---- Secret: 敏感配置（占位符，实际使用时替换） ----
+apiVersion: v1
+kind: Secret
+metadata:
+  name: water-rescue-inference-secret
+  namespace: water-rescue
+  labels:
+    app: water-rescue-inference
+type: Opaque
+stringData:
+  # 以下为占位符，部署前务必替换为实际值
+  API_KEY: "YOUR_API_KEY_HERE"
+  MAVLINK_SECRET: "YOUR_MAVLINK_SECRET_HERE"
+  STREAM_PASSWORD: "YOUR_STREAM_PASSWORD_HERE"
+
+---
+# ---- PVC: 模型文件持久化存储 ----
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: water-rescue-model-pvc
+  namespace: water-rescue
+  labels:
+    app: water-rescue-inference
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+  storageClassName: local-storage
+
+---
+# ---- Deployment: 推理服务 ----
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: water-rescue-inference
+  namespace: water-rescue
+  labels:
+    app: water-rescue-inference
+    version: v1
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: water-rescue-inference
+  template:
+    metadata:
+      labels:
+        app: water-rescue-inference
+        version: v1
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      # 节点选择器: 部署到Jetson设备
+      nodeSelector:
+        nvidia.com/gpu-product: "NVIDIA-Jetson-Orin-Nano"
+      # 容忍度: 允许调度到边缘节点
+      tolerations:
+        - key: "node-role.kubernetes.io/edge"
+          operator: "Exists"
+          effect: "NoSchedule"
+      containers:
+        - name: inference
+          image: water-rescue-vision:inference
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+              name: api
+              protocol: TCP
+            - containerPort: 9090
+              name: metrics
+              protocol: TCP
+          # 资源限制
+          resources:
+            limits:
+              nvidia.com/gpu: 1
+              memory: "4Gi"
+              cpu: "2"
+            requests:
+              nvidia.com/gpu: 1
+              memory: "2Gi"
+              cpu: "1"
+          # 环境变量: ConfigMap + Secret
+          envFrom:
+            - configMapRef:
+                name: water-rescue-inference-config
+            - secretRef:
+                name: water-rescue-inference-secret
+          # 存活探针: /health
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: api
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          # 就绪探针: /ready
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: api
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          # 启动探针: 给予足够启动时间
+          startupProbe:
+            httpGet:
+              path: /health
+              port: api
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 12
+          # 卷挂载
+          volumeMounts:
+            - name: model-volume
+              mountPath: /workspace/models
+              readOnly: true
+            - name: config-volume
+              mountPath: /workspace/water_rescue_vision/configs
+              readOnly: true
+            - name: log-volume
+              mountPath: /workspace/logs
+      # 卷定义
+      volumes:
+        - name: model-volume
+          persistentVolumeClaim:
+            claimName: water-rescue-model-pvc
+        - name: config-volume
+          configMap:
+            name: water-rescue-inference-config
+            items:
+              - key: deploy_config.yaml
+                path: deploy_config.yaml
+        - name: log-volume
+          emptyDir: {}

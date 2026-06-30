@@ -1,0 +1,121 @@
+# ============================================
+# Water Rescue Vision - Training Configuration
+# ============================================
+
+# ---- Data Paths ----
+data:
+  data_root: "D:/0硕士/研1/2025_2026/智能建造大赛/project/database/mobdrone_yolo"
+  train_images: "images/train"
+  train_labels: "labels/train"
+  val_images: "images/val"
+  val_labels: "labels/val"
+  test_images: "images/val"
+  test_labels: "labels/val"
+  cache: false
+
+# ---- Dataset ----
+dataset:
+  name: "MOBDrone"
+  input_size: 640
+  class_map:
+    person: "person"
+    boat: "boat"
+    surfboard: "surfboard"
+    wood: "wood"
+    life_buoy: "life_buoy"
+
+# ---- Augmentation ----
+augmentation:
+  mosaic: true
+  mosaic_prob: 1.0
+  mixup: true
+  mixup_prob: 0.15
+  mixup_alpha: 0.3
+  hsv_h: 0.015
+  hsv_s: 0.7
+  hsv_v: 0.4
+  degrees: 10.0
+  translate: 0.1
+  scale: 0.9
+  shear: 0.0
+  flipud: 0.0
+  fliplr: 0.5
+  # Water-scene specific
+  fog_noise_prob: 0.2
+  sun_flare_prob: 0.15
+  wave_overlay_prob: 0.1
+
+# ---- 自适应锚框 AutoAnchor ----
+auto_anchor:
+  enabled: true
+  num_anchors: 9
+  kmeans_iter: 1000
+  genetic_generations: 1000
+
+# ---- 类别感知损失加权 ClassAwareLoss ----
+class_aware_loss:
+  enabled: true
+  beta: 0.9999
+  focal_gamma: 2.0
+  mode: "dynamic"
+
+# ---- Optimizer ----
+optimizer:
+  type: "AdamW"
+  lr: 0.002
+  weight_decay: 0.0005
+  betas: [0.9, 0.999]
+
+# ---- Learning Rate Scheduler ----
+scheduler:
+  type: "CosineAnnealingLR"
+  T_max: 300
+  eta_min: 0.00001
+
+# ---- Warmup ----
+warmup:
+  enabled: true
+  epochs: 10
+  start_lr: 0.00001
+  momentum: 0.8
+  bias_lr_factor: 1.0
+
+# ---- Training ----
+training:
+  epochs: 100
+  batch_size: 16
+  num_workers: 8
+  pin_memory: true
+  seed: 42
+  deterministic: false
+  gradient_clip_max_norm: 10.0
+  accumulate_grad_batches: 1
+  mixed_precision: true
+
+# ---- Distributed Training ----
+distributed:
+  backend: "nccl"
+  fp16: true
+  find_unused_parameters: false
+  sync_bn: true
+
+# ---- Early Stopping ----
+early_stopping:
+  enabled: true
+  patience: 20
+  metric: "mAP@0.5"
+  min_delta: 0.001
+  mode: "max"
+
+# ---- Checkpoint ----
+checkpoint:
+  save_dir: "runs/train"
+  save_period: 10
+  save_best: true
+  monitor: "mAP@0.5"
+
+# ---- Logging ----
+logging:
+  tensorboard: true
+  log_dir: "runs/logs"
+  print_freq: 50

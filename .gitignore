@@ -1,0 +1,52 @@
+# 数据集（太大不上传）
+database/mobdrone_yolo/
+database/mobdrone_yolo_enhanced/
+database/video_split_fullhd/
+database/images/
+database/MOBDrone_videos.zip
+database/*.cache
+
+# 训练权重（太大不上传）
+water_rescue_vision/runs/
+runs/
+
+# 预训练权重
+*.pt
+!water_rescue_vision/configs/*.yaml
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+*.egg
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 日志
+*.log
+art_train.log
+art_train_err.log
+*_log.txt
+*_err.txt
+*_stderr.txt
+*_stdout.txt
+
+# CodeArts
+.arts/
+.codeartsdoer/
+
+# 临时文件
+*.tmp
+*.bak

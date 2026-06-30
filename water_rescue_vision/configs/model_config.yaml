@@ -1,0 +1,114 @@
+# ============================================
+# Water Rescue Vision - Model Configuration
+# ============================================
+
+# ---- Model Architecture ----
+model:
+  name: "yolo_v11_water_rescue"
+  architecture: "yolov11"
+  input_size: 640
+  depth_multiple: 0.50
+  width_multiple: 0.75
+
+  # Backbone
+  backbone:
+    type: "csp_darknet"
+    depthwise: false
+
+  # Neck
+  neck:
+    type: "bifpn"
+    num_levels: 3
+    fusion_strategy: "weighted"
+
+  # Attention
+  attention:
+    type: "cbam"
+    reduction_ratio: 16
+    spatial_kernel_size: 7
+
+  # Head
+  head:
+    type: "decoupled_head"
+    num_convs: 2
+    reg_max: 16
+
+  # Loss Weights (第二轮优化：增大box_weight帮助小目标回归)
+  loss_weights:
+    box_weight: 12.0
+    cls_weight: 1.0
+    dfl_weight: 2.0
+    obj_weight: 1.0
+
+# ---- Class Definitions ----
+classes:
+  num_classes: 5
+  names:
+    0: "person"
+    1: "boat"
+    2: "surfboard"
+    3: "wood"
+    4: "life_buoy"
+
+# ---- Inference Parameters ----
+inference:
+  conf_threshold: 0.25
+  nms_iou_threshold: 0.65
+  max_detections: 300
+  multi_label: false
+  agnostic_nms: false
+
+# ---- Optimization Parameters ----
+optimization:
+  # Channel Pruning
+  prune:
+    enabled: true
+    prune_ratio: 0.3
+    min_channels: 8
+    criterion: "l1_norm"
+
+  # Knowledge Distillation
+  distill:
+    enabled: true
+    temperature: 4.0
+    alpha: 0.5
+    teacher_model_path: "YOUR_TEACHER_MODEL_PATH_HERE"
+
+  # INT8 Quantization
+  quantize:
+    enabled: true
+    precision: "int8"
+    calibration_batches: 100
+    per_channel: true
+    calibration_data_path: "YOUR_CALIBRATION_DATA_PATH_HERE"
+
+  # 自适应锚框 AutoAnchor
+  auto_anchor:
+    enabled: true
+    num_anchors: 9
+    kmeans_iter: 1000
+    genetic_generations: 1000
+    genetic_mutation_prob: 0.1
+
+  # 类别感知损失加权 ClassAwareLoss
+  class_aware_loss:
+    enabled: true
+    beta: 0.9999
+    focal_gamma: 2.0
+    mode: "dynamic"
+    samples_per_class: null  # 自动从数据集统计
+
+# ---- SAHI (Slicing Aided Hyper Inference) ----
+sahi:
+  enabled: false
+  slice_height: 320
+  slice_width: 320
+  overlap_height_ratio: 0.2
+  overlap_width_ratio: 0.2
+
+# ---- 时序一致性推理 Temporal Ensemble ----
+temporal_ensemble:
+  enabled: false
+  ema_alpha: 0.3
+  iou_threshold: 0.3
+  keep_frames: 2

@@ -1,0 +1,134 @@
+# ============================================
+# Water Rescue Vision - Docker Compose 编排
+# 编排推理服务 + 配置注入 + 卷挂载 + GPU访问
+# ============================================
+version: "3.8"
+
+services:
+  # ---- 训练服务 ----
+  training:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.training
+    image: water-rescue-vision:training
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+      # 分布式训练配置
+      - MASTER_ADDR=training
+      - MASTER_PORT=29500
+      - WORLD_SIZE=1
+      - RANK=0
+      - LOCAL_RANK=0
+      # NCCL配置
+      - NCCL_DEBUG=INFO
+      - NCCL_SOCKET_IFNAME=eth0
+      # DeepSpeed配置
+      - DEEPSPEED_CONFIG=configs/deepspeed_config.json
+    volumes:
+      # 训练数据集挂载（禁止在镜像中包含数据集）
+      - YOUR_DATA_ROOT_HERE:/workspace/data:ro
+      # 训练产出目录
+      - ../runs:/workspace/water_rescue_vision/runs
+      # 配置文件
+      - ../configs:/workspace/water_rescue_vision/configs:ro
+    shm_size: "16g"
+    command: >
+      python train.py
+      --distributed
+      --train-config configs/train_config.yaml
+      --model-config configs/model_config.yaml
+    networks:
+      - water-rescue-net
+
+  # ---- 推理服务 ----
+  inference:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.inference
+    image: water-rescue-vision:inference
+    runtime: nvidia
+    # 容器重启策略
+    restart: unless-stopped
+    ports:
+      - "8000:8000"   # API服务端口
+      - "9090:9090"   # Prometheus指标端口
+    environment:
+      # GPU设备访问
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+      # 模型配置（敏感值通过环境变量注入）
+      - MODEL_PATH=${MODEL_PATH:-/workspace/models/model.engine}
+      - TRT_ENGINE_PATH=${TRT_ENGINE_PATH:-/workspace/models/model.engine}
+      # 视频流配置
+      - VIDEO_STREAM_URL=${VIDEO_STREAM_URL:-rtsp://192.168.1.100:554/stream}
+      # 检测阈值
+      - CONF_THRESHOLD=${CONF_THRESHOLD:-0.25}
+      - IOU_THRESHOLD=${IOU_THRESHOLD:-0.65}
+      # MAVLink通信
+      - MAVLINK_CONNECTION=${MAVLINK_CONNECTION:-udp:127.0.0.1:14550}
+      # API服务配置
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
+      - METRICS_PORT=9090
+      # Jetson功耗模式
+      - JETSON_POWER_MODE=${JETSON_POWER_MODE:-MAXN}
+      # 日志级别
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+    volumes:
+      # 模型文件挂载
+      - YOUR_MODEL_ROOT_HERE:/workspace/models:ro
+      # 日志目录
+      - ../logs:/workspace/logs
+      # 配置文件
+      - ../configs:/workspace/water_rescue_vision/configs:ro
+    # GPU设备访问配置
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+        limits:
+          memory: 4G
+    # 健康检查
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    command: >
+      python3 -m system.main
+    networks:
+      - water-rescue-net
+
+  # ---- Prometheus监控（可选） ----
+  prometheus:
+    image: prom/prometheus:latest
+    restart: unless-stopped
+    ports:
+      - "9091:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.enable-lifecycle'
+    networks:
+      - water-rescue-net
+    profiles:
+      - monitoring
+
+networks:
+  water-rescue-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+
+volumes:
+  prometheus_data:

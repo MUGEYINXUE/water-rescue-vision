@@ -1,0 +1,82 @@
+# ============================================
+# Water Rescue Vision - Model Configuration
+# ============================================
+
+# ---- Model Architecture ----
+model:
+  name: "yolo_v11_water_rescue"
+  architecture: "yolov11"
+  input_size: 640
+  depth_multiple: 0.67
+  width_multiple: 0.75
+
+  # Backbone
+  backbone:
+    type: "csp_darknet"
+    depthwise: false
+
+  # Neck
+  neck:
+    type: "bifpn"
+    num_levels: 3
+    fusion_strategy: "weighted"
+
+  # Attention
+  attention:
+    type: "cbam"
+    reduction_ratio: 16
+    spatial_kernel_size: 7
+
+  # Head
+  head:
+    type: "decoupled_head"
+    num_convs: 2
+    reg_max: 16
+
+# ---- Class Definitions ----
+classes:
+  num_classes: 3
+  names:
+    0: "person"
+    1: "boat"
+    2: "buoy"
+
+# ---- Inference Parameters ----
+inference:
+  conf_threshold: 0.25
+  nms_iou_threshold: 0.65
+  max_detections: 300
+  multi_label: false
+  agnostic_nms: false
+
+# ---- Optimization Parameters ----
+optimization:
+  # Channel Pruning
+  prune:
+    enabled: true
+    prune_ratio: 0.3
+    min_channels: 8
+    criterion: "l1_norm"
+
+  # Knowledge Distillation
+  distill:
+    enabled: true
+    temperature: 4.0
+    alpha: 0.5
+    teacher_model_path: "YOUR_TEACHER_MODEL_PATH_HERE"
+
+  # INT8 Quantization
+  quantize:
+    enabled: true
+    precision: "int8"
+    calibration_batches: 100
+    per_channel: true
+    calibration_data_path: "YOUR_CALIBRATION_DATA_PATH_HERE"
+
+# ---- SAHI (Slicing Aided Hyper Inference) ----
+sahi:
+  enabled: false
+  slice_height: 320
+  slice_width: 320
+  overlap_height_ratio: 0.2
+  overlap_width_ratio: 0.2

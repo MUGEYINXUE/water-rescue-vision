@@ -1,0 +1,71 @@
+# ============================================
+# Water Rescue Vision - Docker Ignore
+# 排除不需要的文件，优化Docker构建上下文
+# ============================================
+
+# Python缓存
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+*.egg
+.pytest_cache/
+.mypy_cache/
+
+# 训练产出（禁止在镜像中包含）
+runs/
+wandb/
+logs/
+*.log
+
+# 数据集（禁止在镜像中包含）
+datasets/raw/
+data/
+*.zip
+*.tar.gz
+
+# 模型权重（大文件，运行时挂载）
+*.pt
+*.pth
+*.onnx
+*.engine
+*.trt
+*.bin
+*.safetensors
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 环境变量（敏感信息）
+.env
+*.env.local
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Git
+.git/
+.gitignore
+
+# Docker
+docker-compose*.yml
+Dockerfile*
+
+# 文档
+docs/
+*.md
+!requirements*.txt
+
+# 测试
+tests/

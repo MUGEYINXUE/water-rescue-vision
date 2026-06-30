@@ -1,0 +1,22 @@
+# ============================================
+# Water Rescue Vision - Inference Dependencies
+# ============================================
+# TensorRT & ONNX Runtime
+tensorrt>=8.6.0
+onnxruntime-gpu>=1.15.0
+
+# Vision
+opencv-python>=4.8.0
+
+# Drone communication
+pymavlink>=2.4.0
+
+# Configuration
+pyyaml>=6.0
+
+# API server
+fastapi>=0.100.0
+uvicorn>=0.23.0
+
+# Monitoring
+prometheus-client>=0.17.0
