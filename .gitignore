@@ -38,14 +38,21 @@ desktop.ini
 *.log
 art_train.log
 art_train_err.log
-*_log.txt
-*_err.txt
-*_stderr.txt
-*_stdout.txt
+*_log*.txt
+*_err*.txt
+*_stderr*.txt
+*_stdout*.txt
 
 # CodeArts
 .arts/
 .codeartsdoer/
+
+# 提交材料
+提交材料/
+
+# 额外数据集
+database/mobdrone_yolo_curriculum/
+database/mobdrone_yolo_wasocp/
 
 # 临时文件
 *.tmp

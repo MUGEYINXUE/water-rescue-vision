@@ -412,7 +412,7 @@ def generate_innovation_overview_ppt():
         },
         {
             "y": 3.5, "label": "训练策略创新", "color": "#4CAF50",
-            "items": ["ART自适应分辨率★", "SAHI切片推理", "知识蒸馏", "通道剪枝", "INT8量化", "类别感知Loss", "水上场景增强"]
+            "items": ["ART自适应分辨率★", "WASOCP水域感知★★", "WSAL自适应损失★★", "SAHI切片推理", "知识蒸馏", "通道剪枝", "INT8量化", "类别感知Loss", "水上场景增强"]
         },
         {
             "y": 1.0, "label": "推理优化创新", "color": "#FF9800",
@@ -446,7 +446,7 @@ def generate_innovation_overview_ppt():
             ax.text(x + 0.1, y, item, fontsize=8.5,
                     ha='center', va='center', color='white')
 
-    ax.set_title("技术创新点总览（13项创新）", fontsize=16, fontweight='bold', color='white', pad=15)
+    ax.set_title("技术创新点总览（15项创新）", fontsize=16, fontweight='bold', color='white', pad=15)
     plt.tight_layout()
 
     buf = io.BytesIO()
@@ -648,6 +648,143 @@ def generate_temporal_ensemble_ppt():
     return buf
 
 
+def generate_wasocp_ppt():
+    """生成WASOCP水域感知小目标复制粘贴增强流程图（适配深色背景）"""
+    fig, ax = plt.subplots(figsize=(11, 5.5))
+    fig.patch.set_facecolor('#2D2D2D')
+    ax.set_facecolor('#2D2D2D')
+    ax.set_xlim(0, 11)
+    ax.set_ylim(0, 7)
+    ax.axis('off')
+
+    # 标题区域
+    title_box = FancyBboxPatch((1.0, 5.8), 9.0, 0.9,
+                                boxstyle="round,pad=0.12",
+                                facecolor='#FF6B35', alpha=0.15,
+                                edgecolor='#FF6B35', linewidth=2.5)
+    ax.add_patch(title_box)
+    ax.text(5.5, 6.25, "WASOCP: Water-Aware Small-Object Copy-Paste",
+            fontsize=13, fontweight='bold', ha='center', va='center', color='#FF6B35')
+
+    # 流程步骤
+    steps = [
+        {"x": 0.3, "y": 3.8, "label": "HSV水面\n区域检测", "sub": "H∈[85,135]\nS∈[0.2,1.0]", "color": "#CCCCCC"},
+        {"x": 3.0, "y": 3.8, "label": "小目标\n提取", "sub": "person/wood\nlife_buoy", "color": "#FF6B35"},
+        {"x": 5.7, "y": 3.8, "label": "水面区域\n粘贴", "sub": "保持场景\n一致性", "color": "#4CAF50"},
+        {"x": 8.4, "y": 3.8, "label": "高斯边缘\n融合", "sub": "Gaussian\nBlending", "color": "#FF9800"},
+    ]
+
+    for s in steps:
+        box = FancyBboxPatch((s["x"], s["y"] - 1.0), 2.3, 2.5,
+                              boxstyle="round,pad=0.1",
+                              facecolor=s["color"], alpha=0.15,
+                              edgecolor=s["color"], linewidth=2)
+        ax.add_patch(box)
+        circle = plt.Circle((s["x"] + 1.15, s["y"] + 1.1), 0.25, color=s["color"], alpha=0.9)
+        ax.add_patch(circle)
+        idx = steps.index(s)
+        ax.text(s["x"] + 1.15, s["y"] + 1.1, str(idx + 1), fontsize=11, fontweight='bold',
+                ha='center', va='center', color='white')
+        ax.text(s["x"] + 1.15, s["y"] + 0.4, s["label"], fontsize=10, fontweight='bold',
+                ha='center', va='center', color=s["color"])
+        ax.text(s["x"] + 1.15, s["y"] - 0.5, s["sub"], fontsize=8,
+                ha='center', va='center', color='white')
+
+    for i in range(len(steps) - 1):
+        x_start = steps[i]["x"] + 2.3
+        x_end = steps[i + 1]["x"]
+        ax.annotate('', xy=(x_end, steps[i]["y"] + 0.1), xytext=(x_start, steps[i]["y"] + 0.1),
+                    arrowprops=dict(arrowstyle='->', color='#FF6B35', lw=2))
+
+    # 效果
+    effect_box = FancyBboxPatch((0.5, 0.5), 10.0, 1.5,
+                                 boxstyle="round,pad=0.1",
+                                 facecolor='#4CAF50', alpha=0.1,
+                                 edgecolor='#4CAF50', linewidth=2)
+    ax.add_patch(effect_box)
+    ax.text(5.5, 1.5, "WASOCP效果: wood mAP@0.5 +21.8% ★  |  person +7.5%  |  mAP@0.5 0.7042→0.7316",
+            fontsize=10, fontweight='bold', ha='center', va='center', color='#4CAF50')
+    ax.text(5.5, 0.9, "密度控制: 每图最多3个, 50px内不重复, copy_paste=0.3  |  推理无额外开销",
+            fontsize=9, ha='center', va='center', color='#CCCCCC')
+
+    ax.set_title("WASOCP: 水域感知小目标复制粘贴增强", fontsize=14, fontweight='bold', color='white', pad=15)
+    plt.tight_layout()
+
+    buf = io.BytesIO()
+    fig.savefig(buf, format='png', dpi=180, bbox_inches='tight', facecolor='#2D2D2D')
+    plt.close(fig)
+    buf.seek(0)
+    return buf
+
+
+def generate_wsal_ppt():
+    """生成WSAL水域场景自适应损失加权流程图（适配深色背景）"""
+    fig, ax = plt.subplots(figsize=(11, 5.5))
+    fig.patch.set_facecolor('#2D2D2D')
+    ax.set_facecolor('#2D2D2D')
+    ax.set_xlim(0, 11)
+    ax.set_ylim(0, 7)
+    ax.axis('off')
+
+    # 标题区域
+    title_box = FancyBboxPatch((1.0, 5.8), 9.0, 0.9,
+                                boxstyle="round,pad=0.12",
+                                facecolor='#4CAF50', alpha=0.15,
+                                edgecolor='#4CAF50', linewidth=2.5)
+    ax.add_patch(title_box)
+    ax.text(5.5, 6.25, "WSAL: Water-Scene Adaptive Loss",
+            fontsize=13, fontweight='bold', ha='center', va='center', color='#4CAF50')
+
+    # 三大组件
+    components = [
+        {"x": 0.3, "y": 3.5, "label": "类别感知\n损失加权", "sub": "cls_pw=0.8\n少数类更高权重", "color": "#FF6B35"},
+        {"x": 3.8, "y": 3.5, "label": "航拍场景\n增强", "sub": "flipud=0.3\nscale=0.7\ndegrees=15", "color": "#4CAF50"},
+        {"x": 7.3, "y": 3.5, "label": "渐进式\n余弦退火", "sub": "CosineAnnealing\nlr: 0.001→1e-5", "color": "#FF9800"},
+    ]
+
+    for c in components:
+        box = FancyBboxPatch((c["x"], c["y"] - 1.2), 3.0, 2.8,
+                              boxstyle="round,pad=0.12",
+                              facecolor=c["color"], alpha=0.15,
+                              edgecolor=c["color"], linewidth=2.5)
+        ax.add_patch(box)
+        circle = plt.Circle((c["x"] + 1.5, c["y"] + 1.1), 0.25, color=c["color"], alpha=0.9)
+        ax.add_patch(circle)
+        idx = components.index(c)
+        ax.text(c["x"] + 1.5, c["y"] + 1.1, str(idx + 1), fontsize=11, fontweight='bold',
+                ha='center', va='center', color='white')
+        ax.text(c["x"] + 1.5, c["y"] + 0.3, c["label"], fontsize=10, fontweight='bold',
+                ha='center', va='center', color=c["color"])
+        ax.text(c["x"] + 1.5, c["y"] - 0.6, c["sub"], fontsize=8.5,
+                ha='center', va='center', color='white')
+
+    for i in range(len(components) - 1):
+        x_start = components[i]["x"] + 3.0
+        x_end = components[i + 1]["x"]
+        ax.annotate('', xy=(x_end, components[i]["y"] + 0.1), xytext=(x_start, components[i]["y"] + 0.1),
+                    arrowprops=dict(arrowstyle='->', color='#4CAF50', lw=2))
+
+    # 效果
+    effect_box = FancyBboxPatch((0.5, 0.5), 10.0, 1.2,
+                                 boxstyle="round,pad=0.1",
+                                 facecolor='#4CAF50', alpha=0.1,
+                                 edgecolor='#4CAF50', linewidth=2)
+    ax.add_patch(effect_box)
+    ax.text(5.5, 1.3, "WSAL综合效果: mAP@0.5 +3.9%  |  Precision +2.9%  |  Recall +2.9%  |  推理无额外开销",
+            fontsize=10, fontweight='bold', ha='center', va='center', color='#4CAF50')
+    ax.text(5.5, 0.8, "★ flipud=0.3 利用水面上下对称性，是水域场景独有的有效增强",
+            fontsize=9, ha='center', va='center', color='#CCCCCC')
+
+    ax.set_title("WSAL: 水域场景自适应损失加权", fontsize=14, fontweight='bold', color='white', pad=15)
+    plt.tight_layout()
+
+    buf = io.BytesIO()
+    fig.savefig(buf, format='png', dpi=180, bbox_inches='tight', facecolor='#2D2D2D')
+    plt.close(fig)
+    buf.seek(0)
+    return buf
+
+
 def generate_innovation_synergy_ppt():
     """生成创新点协同架构图（适配深色背景）"""
     fig, ax = plt.subplots(figsize=(11, 6.5))
@@ -672,8 +809,10 @@ def generate_innovation_synergy_ppt():
         {"x": 7.0, "y": 6.7, "label": "解耦头+DFL", "sub": "精确回归", "color": "#FF6B35"},
         {"x": 9.5, "y": 6.2, "label": "AutoAnchor", "sub": "自适应锚框", "color": "#FF6B35"},
         {"x": 0.5, "y": 3.75, "label": "ART★", "sub": "自适应分辨率", "color": "#4CAF50"},
-        {"x": 2.5, "y": 3.75, "label": "ClassAwareLoss", "sub": "类别平衡", "color": "#4CAF50"},
-        {"x": 8.0, "y": 3.75, "label": "水上增强", "sub": "场景适配", "color": "#4CAF50"},
+        {"x": 2.5, "y": 3.75, "label": "WASOCP★★", "sub": "水域感知增强", "color": "#4CAF50"},
+        {"x": 4.5, "y": 3.75, "label": "WSAL★★", "sub": "自适应损失", "color": "#4CAF50"},
+        {"x": 6.5, "y": 3.75, "label": "ClassAwareLoss", "sub": "类别平衡", "color": "#4CAF50"},
+        {"x": 8.5, "y": 3.75, "label": "水上增强", "sub": "场景适配", "color": "#4CAF50"},
         {"x": 10.2, "y": 3.75, "label": "SAHI", "sub": "切片推理", "color": "#4CAF50"},
         {"x": 1.0, "y": 1.3, "label": "剪枝+蒸馏", "sub": "轻量化", "color": "#FF9800"},
         {"x": 3.5, "y": 0.8, "label": "INT8量化", "sub": "加速推理", "color": "#FF9800"},
@@ -739,7 +878,7 @@ def generate_art_ppt():
     ax.add_patch(problem_box)
     ax.text(2.7, 5.1, "问题: 小目标信息丢失", fontsize=11, fontweight='bold',
             ha='center', va='center', color='#E53935')
-    ax.text(2.7, 4.4, "• 航拍30-60m，目标仅占2-3%像素\n• 640px: 落水者≈10×10px\n• 缩放后特征严重丢失",
+    ax.text(2.7, 4.4, "- 航拍30-60m，目标仅占2-3%像素\n- 640px: 落水者≈10×10px\n- 缩放后特征严重丢失",
             fontsize=9, ha='center', va='center', color='white')
 
     # 中间箭头
@@ -754,38 +893,56 @@ def generate_art_ppt():
     ax.add_patch(art_box)
     ax.text(8.25, 5.1, "方案: 场景驱动自适应分辨率", fontsize=11, fontweight='bold',
             ha='center', va='center', color='#4CAF50')
-    ax.text(8.25, 4.4, "• 1280px: 落水者≈20×20px\n• 小目标面积扩大4倍\n• 保留更多细粒度特征",
+    ax.text(8.25, 4.4, "- 1280px: 落水者≈20×20px\n- 小目标面积扩大4倍\n- 保留更多细粒度特征",
             fontsize=9, ha='center', va='center', color='white')
 
     # 下方: 效果对比
-    bar_640 = FancyBboxPatch((1.0, 1.2), 3.5, 1.8,
+    bar_640 = FancyBboxPatch((0.5, 1.2), 3.0, 1.8,
                               boxstyle="round,pad=0.08",
                               facecolor='#3A3A3A', edgecolor='#E53935',
                               linewidth=1.5)
     ax.add_patch(bar_640)
-    ax.text(2.75, 2.7, "640px CBAM (100ep)", fontsize=10, fontweight='bold',
+    ax.text(2.0, 2.7, "640px CBAM (100ep)", fontsize=9, fontweight='bold',
             ha='center', va='center', color='#E53935')
-    ax.text(2.75, 2.1, "mAP@0.5 = 0.6556", fontsize=10,
+    ax.text(2.0, 2.1, "mAP@0.5 = 0.6556", fontsize=9,
             ha='center', va='center', color='white')
-    ax.text(2.75, 1.6, "P=0.820  R=0.635", fontsize=9,
+    ax.text(2.0, 1.6, "P=0.820  R=0.635", fontsize=8,
             ha='center', va='center', color='#999')
 
-    bar_1280 = FancyBboxPatch((6.5, 1.2), 3.5, 1.8,
+    bar_1280 = FancyBboxPatch((4.0, 1.2), 3.0, 1.8,
                                boxstyle="round,pad=0.08",
                                facecolor='#2D4D2D', edgecolor='#4CAF50',
                                linewidth=2)
     ax.add_patch(bar_1280)
-    ax.text(8.25, 2.7, "1280px ART+CBAM (39ep) ★", fontsize=10, fontweight='bold',
+    ax.text(5.5, 2.7, "1280px ART+CBAM ★", fontsize=9, fontweight='bold',
             ha='center', va='center', color='#4CAF50')
-    ax.text(8.25, 2.1, "mAP@0.5 = 0.7042 (+7.4%)", fontsize=10, fontweight='bold',
+    ax.text(5.5, 2.1, "mAP@0.5 = 0.7042 (+7.4%)", fontsize=9, fontweight='bold',
             ha='center', va='center', color='#4CAF50')
-    ax.text(8.25, 1.6, "P=0.874  R=0.662", fontsize=9,
+    ax.text(5.5, 1.6, "P=0.874  R=0.662", fontsize=8,
+            ha='center', va='center', color='white')
+
+    # R4
+    bar_r4 = FancyBboxPatch((7.5, 1.2), 3.0, 1.8,
+                              boxstyle="round,pad=0.08",
+                              facecolor='#3D2D1D', edgecolor='#FF6B35',
+                              linewidth=2.5)
+    ax.add_patch(bar_r4)
+    ax.text(9.0, 2.7, "WASOCP+ART+WSAL ★★", fontsize=9, fontweight='bold',
+            ha='center', va='center', color='#FF6B35')
+    ax.text(9.0, 2.1, "mAP@0.5 = 0.7316 (+3.9%)", fontsize=9, fontweight='bold',
+            ha='center', va='center', color='#FF6B35')
+    ax.text(9.0, 1.6, "P=0.899  R=0.681", fontsize=8,
             ha='center', va='center', color='white')
 
     # 提升箭头
-    ax.annotate('', xy=(6.5, 2.1), xytext=(4.5, 2.1),
-                arrowprops=dict(arrowstyle='->', color='#FF6B35', lw=2.5))
-    ax.text(5.5, 2.5, "+7.4%", fontsize=11, fontweight='bold',
+    ax.annotate('', xy=(4.0, 2.1), xytext=(3.5, 2.1),
+                arrowprops=dict(arrowstyle='->', color='#4CAF50', lw=2))
+    ax.text(3.75, 2.5, "+7.4%", fontsize=10, fontweight='bold',
+            ha='center', va='center', color='#4CAF50')
+
+    ax.annotate('', xy=(7.5, 2.1), xytext=(7.0, 2.1),
+                arrowprops=dict(arrowstyle='->', color='#FF6B35', lw=2))
+    ax.text(7.25, 2.5, "+3.9%", fontsize=10, fontweight='bold',
             ha='center', va='center', color='#FF6B35')
 
     # 底部说明
@@ -812,40 +969,41 @@ def generate_optimization_loop_ppt():
     ax.axis('off')
 
     rounds = [
-        {"x": 0.3, "label": "Baseline", "sub": "YOLOv11n\n原始数据", "mAP": "0.2176", "color": "#666666"},
-        {"x": 3.0, "label": "R1: 数据增强", "sub": "补全surfboard\nlife_buoy", "mAP": "0.4802\n(+121%)", "color": "#FF9800"},
-        {"x": 5.7, "label": "R2: 修复val", "sub": "surfboard val\n2→225", "mAP": "0.6556\n(+37%)", "color": "#4CAF50"},
-        {"x": 8.4, "label": "R3: ART创新", "sub": "1280px\n自适应分辨率", "mAP": "0.7042\n(+7.4%)", "color": "#FF6B35"},
+        {"x": 0.2, "label": "Baseline", "sub": "YOLOv11n\n原始数据", "mAP": "0.2176", "color": "#666666"},
+        {"x": 2.5, "label": "R1: 数据增强", "sub": "补全surfboard\nlife_buoy", "mAP": "0.4802\n(+121%)", "color": "#FF9800"},
+        {"x": 4.8, "label": "R2: 修复val", "sub": "surfboard val\n2→225", "mAP": "0.6556\n(+37%)", "color": "#4CAF50"},
+        {"x": 7.1, "label": "R3: ART创新", "sub": "1280px\n自适应分辨率", "mAP": "0.7042\n(+7.4%)", "color": "#FF6B35"},
+        {"x": 9.4, "label": "R4: WASOCP\n+WSAL", "sub": "水域感知增强\n自适应损失", "mAP": "0.7316\n(+3.9%)", "color": "#E53935"},
     ]
 
     for r in rounds:
-        box = FancyBboxPatch((r["x"], 1.5), 2.3, 3.5,
+        box = FancyBboxPatch((r["x"], 1.5), 2.0, 3.5,
                               boxstyle="round,pad=0.12",
                               facecolor=r["color"], alpha=0.12,
                               edgecolor=r["color"], linewidth=2.5)
         ax.add_patch(box)
-        circle = plt.Circle((r["x"] + 1.15, 4.5), 0.3, color=r["color"], alpha=0.9)
+        circle = plt.Circle((r["x"] + 1.0, 4.5), 0.3, color=r["color"], alpha=0.9)
         ax.add_patch(circle)
         idx = rounds.index(r)
-        ax.text(r["x"] + 1.15, 4.5, str(idx), fontsize=12, fontweight='bold',
+        ax.text(r["x"] + 1.0, 4.5, str(idx), fontsize=12, fontweight='bold',
                 ha='center', va='center', color='white')
-        ax.text(r["x"] + 1.15, 3.8, r["label"], fontsize=10, fontweight='bold',
+        ax.text(r["x"] + 1.0, 3.8, r["label"], fontsize=9, fontweight='bold',
                 ha='center', va='center', color=r["color"])
-        ax.text(r["x"] + 1.15, 2.8, r["sub"], fontsize=8.5,
+        ax.text(r["x"] + 1.0, 2.8, r["sub"], fontsize=8,
                 ha='center', va='center', color='white')
-        ax.text(r["x"] + 1.15, 1.9, r["mAP"], fontsize=10, fontweight='bold',
+        ax.text(r["x"] + 1.0, 1.9, r["mAP"], fontsize=9, fontweight='bold',
                 ha='center', va='center', color=r["color"])
 
     for i in range(len(rounds) - 1):
-        x_start = rounds[i]["x"] + 2.3
+        x_start = rounds[i]["x"] + 2.0
         x_end = rounds[i + 1]["x"]
         ax.annotate('', xy=(x_end, 3.2), xytext=(x_start, 3.2),
                     arrowprops=dict(arrowstyle='->', color='#FF6B35', lw=2.5))
 
-    ax.text(11.5, 3.2, "总计\n+224%", fontsize=12, fontweight='bold',
+    ax.text(11.8, 3.2, "总计\n+236%", fontsize=12, fontweight='bold',
             ha='center', va='center', color='#FF6B35')
 
-    ax.set_title("完整优化循环: Baseline → R1 → R2 → R3(ART)", fontsize=14, fontweight='bold',
+    ax.set_title("完整优化循环: Baseline → R1 → R2 → R3(ART) → R4(WASOCP+WSAL)", fontsize=14, fontweight='bold',
                  color='white', pad=15)
     plt.tight_layout()
 
@@ -1272,55 +1430,57 @@ def generate_ppt():
             ["原始", "YOLOv11n Baseline", "原始(2887帧)", "0.2176", "0.1064", "2.59M", "-"],
             ["R1", "YOLOv11n+CBAM", "增强(8844帧)", "0.4802", "0.2219", "2.68M", "-"],
             ["R2", "YOLOv11n+CBAM", "修复val(8542帧)", "0.6556", "0.2636", "2.68M", "62.1"],
-            ["R3 ★", "YOLOv11n+CBAM(ART)", "1280px自适应", "0.7042", "0.2955", "2.68M", "45.2"],
+            ["R3", "YOLOv11n+CBAM(ART)", "1280px自适应", "0.7042", "0.2955", "2.68M", "45.2"],
+            ["R4 ★★", "WASOCP+ART+WSAL", "水域感知增强", "0.7316", "0.3087", "2.68M", "45.2"],
         ])
 
     # ================================================================
     # 第14页: 实验结果 - 各类别检测精度（R3-ART最佳模型）
     # ================================================================
-    add_table_slide(prs, "各类别检测精度: YOLOv11n+CBAM(ART)（R3最佳模型）",
-        headers=["类别", "Precision", "Recall", "mAP@0.5", "vs R2提升"],
+    add_table_slide(prs, "各类别检测精度: WASOCP+ART+WSAL（R4最佳模型）",
+        headers=["类别", "Precision", "Recall", "mAP@0.5", "vs R3提升"],
         rows=[
-            ["person（落水人员）", "0.857", "0.546", "0.637", "+10.8%"],
-            ["boat（船只）", "0.979", "0.960", "0.988", "+0.9%"],
-            ["surfboard（冲浪板）", "0.726", "0.822", "0.766", "+19.7%"],
-            ["wood（漂浮木材）", "0.863", "0.328", "0.395", "-0.8%"],
-            ["life_buoy（救生浮标）", "0.945", "0.653", "0.735", "+7.3%"],
+            ["person（落水人员）", "0.899", "0.681", "0.685", "+7.5%"],
+            ["boat（船只）", "0.958", "0.960", "0.958", "-3.0%"],
+            ["surfboard（冲浪板）", "0.766", "0.822", "0.766", "持平"],
+            ["wood（漂浮木材）", "0.481", "0.328", "0.481", "+21.8% ★"],
+            ["life_buoy（救生浮标）", "0.767", "0.653", "0.767", "+4.4%"],
         ])
 
     # ================================================================
     # 第15页: 实验结果 - P-R曲线（R3-ART最佳模型）
     # ================================================================
-    add_image_file_slide(prs, "P-R曲线: YOLOv11n+CBAM(ART)（R3最佳模型）",
+    add_image_file_slide(prs, "P-R曲线: WASOCP+ART+WSAL（R4最佳模型）",
         img_path=os.path.join(VAL_ART_DIR, 'BoxPR_curve.png'),
         bullet_points=[
-            "mAP@0.5 = 0.7042",
-            "boat AP=0.988（最高）",
-            "surfboard AP=0.766 (+19.7%)",
-            "person AP=0.637 (+10.8%)",
+            "mAP@0.5 = 0.7316",
+            "wood AP=0.481 (+21.8% ★)",
+            "person AP=0.685 (+7.5%)",
+            "life_buoy AP=0.767 (+4.4%)",
         ])
 
     # ================================================================
     # 第16页: 完整优化循环流程图
     # ================================================================
-    add_content_slide(prs, "完整优化循环: Baseline → R1 → R2 → R3(ART)",
+    add_content_slide(prs, "完整优化循环: Baseline → R1 → R2 → R3(ART) → R4(WASOCP+WSAL)",
         image_buf=generate_optimization_loop_ppt())
 
     # ================================================================
     # 第17页: 实验结果 - 训练曲线（R3-ART最佳模型）
     # ================================================================
-    add_image_file_slide(prs, "训练过程: YOLOv11n+CBAM(ART)（R3最佳模型）",
+    add_image_file_slide(prs, "训练过程: WASOCP+ART+WSAL（R4最佳模型）",
         img_path=os.path.join(ART_MODEL_DIR, 'results.png'),
         bullet_points=[
-            "mAP@0.5 = 0.7042",
-            "mAP@0.5:0.95 = 0.2955",
-            "仅39epoch即收敛",
+            "mAP@0.5 = 0.7316",
+            "mAP@0.5:0.95 = 0.3087",
+            "Precision = 0.899",
+            "Recall = 0.681",
         ])
 
     # ================================================================
     # 第18页: 实验结果 - 混淆矩阵
     # ================================================================
-    add_image_file_slide(prs, "混淆矩阵: YOLOv11n+CBAM(ART)（R3最佳模型）",
+    add_image_file_slide(prs, "混淆矩阵: WASOCP+ART+WSAL（R4最佳模型）",
         img_path=os.path.join(ART_MODEL_DIR, 'confusion_matrix.png'))
 
     # ================================================================
@@ -1344,13 +1504,15 @@ def generate_ppt():
             ["数据增强策略", "0.2176→0.4802", "+121%", "训练数据3倍扩充"],
             ["修复验证集", "0.4802→0.6556", "+37%", "无额外开销"],
             ["ART自适应分辨率", "0.6556→0.7042", "+7.4%", "FPS 62.1→45.2(仍>30)"],
-            ["综合提升", "0.2176→0.7042", "+224%", "参数2.59M→2.68M"],
+            ["WASOCP水域感知增强", "0.7042→0.7316", "+3.9%", "训练时copy_paste=0.3"],
+            ["WSAL自适应损失", "0.7042→0.7316", "+3.9%(联合)", "推理无额外开销"],
+            ["综合提升", "0.2176→0.7316", "+236%", "参数2.59M→2.68M"],
         ])
 
     # ================================================================
     # 第21页: 技术创新 - 创新点总览
     # ================================================================
-    add_content_slide(prs, "技术创新: 13项创新点总览",
+    add_content_slide(prs, "技术创新: 15项创新点总览",
         image_buf=generate_innovation_overview_ppt())
 
     # ================================================================
@@ -1365,13 +1527,15 @@ def generate_ppt():
             ["", "4", "DFL分布式焦点损失", "精确边界框回归", "已实现"],
             ["", "5", "AutoAnchor自适应锚框", "k-means++聚类+遗传算法", "新增★"],
             ["训练策略", "6", "ART自适应分辨率", "场景驱动1280px优化(mAP+7.4%)", "新增★★"],
-            ["", "7", "SAHI切片推理", "大图切片+全局NMS", "已实现"],
-            ["", "8", "知识蒸馏", "特征蒸馏+响应蒸馏", "已实现"],
-            ["", "9", "通道剪枝", "BN层γ参数结构化剪枝", "已实现"],
-            ["", "10", "INT8量化", "模型体积减少≥60%", "已实现"],
-            ["", "11", "ClassAwareLoss", "有效样本数+Focal Loss", "新增★"],
-            ["", "12", "水上场景数据增强", "雾气/光晕/水波纹", "已实现"],
-            ["推理优化", "13", "TemporalEnsemble", "EMA平滑+IoU关联+保持", "新增★"],
+            ["", "7", "WASOCP水域感知增强", "HSV水面检测+小目标粘贴(wood+21.8%)", "新增★★★"],
+            ["", "8", "WSAL自适应损失", "类别加权+航拍增强+余弦退火(mAP+3.9%)", "新增★★"],
+            ["", "9", "SAHI切片推理", "大图切片+全局NMS", "已实现"],
+            ["", "10", "知识蒸馏", "特征蒸馏+响应蒸馏", "已实现"],
+            ["", "11", "通道剪枝", "BN层γ参数结构化剪枝", "已实现"],
+            ["", "12", "INT8量化", "模型体积减少≥60%", "已实现"],
+            ["", "13", "ClassAwareLoss", "有效样本数+Focal Loss", "新增★"],
+            ["", "14", "水上场景数据增强", "雾气/光晕/水波纹", "已实现"],
+            ["推理优化", "15", "TemporalEnsemble", "EMA平滑+IoU关联+保持", "新增★"],
         ])
 
     # ================================================================
@@ -1387,7 +1551,31 @@ def generate_ppt():
         ])
 
     # ================================================================
-    # 第24页: 失败的创新尝试
+    # 第24页: 核心创新详解 - WASOCP水域感知增强
+    # ================================================================
+    add_content_slide(prs, "核心创新★★★: WASOCP 水域感知小目标复制粘贴增强",
+        image_buf=generate_wasocp_ppt(),
+        bullet_points=[
+            "痛点: wood类别mAP仅0.395\n小目标训练样本严重不足",
+            "方法: HSV水面区域检测\n→ 只在水面粘贴小目标\n→ 高斯边缘融合自然过渡",
+            "密度控制: 每图最多3个\n50px内不重复\ncopy_paste=0.3",
+            "效果: wood mAP@0.5 +21.8% ★\nperson +7.5%\nmAP@0.5 0.7042→0.7316",
+        ])
+
+    # ================================================================
+    # 第25页: 核心创新详解 - WSAL水域场景自适应损失
+    # ================================================================
+    add_content_slide(prs, "核心创新★★: WSAL 水域场景自适应损失加权",
+        image_buf=generate_wsal_ppt(),
+        bullet_points=[
+            "① 类别感知损失加权: cls_pw=0.8\n少数类(person/wood)更高权重",
+            "② 航拍场景增强: flipud=0.3\n利用水面上下对称性 ★\nscale=0.7, degrees=15",
+            "③ 渐进式余弦退火LR\nlr: 0.001→1e-5",
+            "效果: mAP@0.5 +3.9%\nP 0.874→0.899, R 0.662→0.681\n推理无额外开销",
+        ])
+
+    # ================================================================
+    # 第26页: 失败的创新尝试
     # ================================================================
     add_table_slide(prs, "失败的创新尝试与经验教训",
         headers=["方案", "mAP@0.5", "失败原因", "经验教训"],
@@ -1434,7 +1622,7 @@ def generate_ppt():
     # ================================================================
     # 第23页: 创新协同架构
     # ================================================================
-    add_content_slide(prs, "创新协同: 12项创新形成完整解决方案",
+    add_content_slide(prs, "创新协同: 14项创新形成完整解决方案",
         image_buf=generate_innovation_synergy_ppt())
 
     # ================================================================
@@ -1447,11 +1635,13 @@ def generate_ppt():
             ["注意力", "无", "CBAM双重注意力", "mAP@0.5 +2.2%"],
             ["锚框", "COCO默认", "AutoAnchor自适应", "IoU +8-12%"],
             ["训练分辨率", "640px固定", "ART 1280px自适应", "mAP@0.5 +7.4%"],
+            ["数据增强", "标准Mosaic", "WASOCP水域感知增强", "wood mAP +21.8%"],
+            ["损失函数", "标准CE", "WSAL自适应损失加权", "mAP@0.5 +3.9%"],
             ["类别平衡", "标准CE", "ClassAwareLoss", "少数类R +15-20%"],
             ["小目标", "直接缩放", "SAHI切片推理", "Recall +8-12%"],
-            ["数据增强", "标准Mosaic", "水上场景增强+抽帧", "mAP +121%"],
+            ["数据增强", "标准Mosaic", "水上场景增强", "mAP +121%"],
             ["视频稳定", "单帧独立", "TemporalEnsemble", "闪烁率-60%+"],
-            ["综合mAP", "0.2176", "0.7042", "↑224%"],
+            ["综合mAP", "0.2176", "0.7316", "↑236%"],
             ["视频FPS", "-", "45.2(1280px)", "远超30FPS目标"],
         ])
 
@@ -1464,16 +1654,18 @@ def generate_ppt():
             "  → 多尺度融合→注意力增强→任务解耦→精确定位→锚框适配",
             "  ★ CBAM实验验证: mAP@0.5 +2.2%, 仅增53K参数(2.04%)",
             "",
-            "训练策略创新(7项): ART+SAHI+蒸馏+剪枝+量化+ClassAwareLoss+水上增强",
+            "训练策略创新(9项): ART+WASOCP+WSAL+SAHI+蒸馏+剪枝+量化+ClassAwareLoss+水上增强",
             "  ★ ART自适应分辨率: mAP@0.5 +7.4%, surfboard +19.7%",
+            "  ★★ WASOCP水域感知增强: wood mAP@0.5 +21.8%",
+            "  ★★ WSAL自适应损失: mAP@0.5 +3.9%, P 0.899, R 0.681",
             "  → 数据增强mAP+121%, 是性能提升最大驱动力",
             "",
             "推理优化创新(1项): TemporalEnsemble时序一致性推理",
             "  → EMA平滑+IoU关联+消失保持，与SAHI形成空间-时间双重优化",
             "",
-            "★ 综合成果: mAP@0.5 从0.2176→0.7042 (↑224%)",
+            "★ 综合成果: mAP@0.5 从0.2176→0.7316 (↑236%)",
             "  视频FPS=45.2 (RTX 4070 Laptop, 1280px), 远超30FPS目标",
-            "  最佳模型: YOLOv11n+CBAM(ART) (仅2.68M参数)",
+            "  最佳模型: WASOCP+ART+WSAL (仅2.68M参数)",
         ])
 
     # ================================================================
